@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modonix Daily Google Metrics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ground:#EBEEF1; --surface:#FFFFFF; --ink:#15212B; --muted:#5E7080;
+  --line:#D5DDE2; --line2:#E7ECEF;
+  --blue:#16487E; --blue-bg:#E8EFF7;
+  --orange:#E8742C; --orange-bg:#FBEEE1;
+  --win:#1B7F4B; --win-bg:#E1F1E8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--ground);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;line-height:1.5;padding:0 0 80px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.num,.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+h1,h2,.disp{font-family:'Space Grotesk',sans-serif;letter-spacing:-.01em}
+
+header{border-bottom:2px solid var(--ink);background:var(--surface)}
+.mast{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:22px 0 18px;flex-wrap:wrap}
+.brand{font-family:'Space Grotesk';font-weight:700;font-size:21px;letter-spacing:-.02em}
+.brand .dot{color:var(--orange)}
+.brandsub{font-weight:500;font-size:14px;color:var(--muted);font-family:'IBM Plex Sans'}
+.tagline{color:var(--muted);font-size:13px;max-width:560px}
+.tagline .mono{color:var(--ink);font-weight:500}
+
+.stage{margin-top:34px;background:var(--surface);border:1px solid var(--line);border-radius:2px}
+.stage-h{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line2)}
+.stage-n{font-family:'Space Grotesk';font-weight:700;font-size:13px;color:var(--surface);background:var(--blue);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:2px;flex:0 0 auto}
+.stage-t{font-family:'Space Grotesk';font-weight:600;font-size:17px}
+.stage-sub{color:var(--muted);font-size:12.5px;margin-left:auto;text-align:right}
+.stage-body{padding:22px}
+.muted-stage{opacity:.45;pointer-events:none}
+
+button{font-family:'IBM Plex Sans';cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:#fff;font-size:13.5px;font-weight:500;padding:9px 16px;border-radius:2px;transition:.12s}
+button:hover{transform:translateY(-1px)}
+button.ghost{background:var(--surface);color:var(--ink)}
+button.ghost:hover{background:var(--ground)}
+button.accent{background:var(--orange);border-color:var(--orange)}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+.drop{border:1.5px dashed var(--line);border-radius:2px;padding:26px;text-align:center;background:var(--ground);transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-bg)}
+.drop p{color:var(--muted);font-size:13px;margin-top:6px}
+.cols{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.col-chip{font-family:'IBM Plex Mono';font-size:11.5px;background:var(--ground);border:1px solid var(--line);padding:3px 9px;border-radius:2px;color:var(--muted)}
+.col-chip b{color:var(--ink);font-weight:600}
+.status{margin-top:16px;font-size:13px;padding:11px 14px;border-radius:2px;display:none}
+.status.ok{display:block;background:var(--win-bg);border-left:3px solid var(--win);color:#14502f}
+.status.err{display:block;background:#fbe7e7;border-left:3px solid #b53a3a;color:#7a2020}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+.sheetbar{background:var(--blue-bg);border:1px solid var(--line2);border-radius:2px;padding:16px 18px;margin-bottom:18px}
+.sheetlabel{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--blue);font-weight:600;display:block;margin-bottom:8px}
+.sheetrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sheetrow input{flex:1;min-width:240px}
+.ordiv{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 16px}
+.ordiv:before,.ordiv:after{content:"";flex:1;height:1px;background:var(--line2)}
+
+.filter{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;padding:16px 22px;background:var(--blue-bg);border-bottom:1px solid var(--line2)}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+input[type=date],input[type=text],input[type=password]{font-family:'IBM Plex Mono';font-size:13px;border:1px solid var(--line);border-radius:2px;padding:7px 9px;background:#fff;color:var(--ink)}
+input[type=date]{min-width:150px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.preset{font-size:12px;padding:6px 11px;background:#fff;color:var(--blue);border:1px solid var(--line)}
+.preset:hover{background:var(--blue);color:#fff}
+.preset.on{background:var(--blue);color:#fff}
+.spacer{margin-left:auto}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2);margin-bottom:8px}
+.kpi{background:var(--surface);padding:16px 18px}
+.kpi.hero{background:var(--blue);color:#fff}
+.kpi.hero .l,.kpi.hero .s{color:#cfe0f2}
+.kpi .v{font-family:'Space Grotesk';font-weight:700;font-size:26px;letter-spacing:-.02em}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.kpi .s{font-family:'IBM Plex Mono';font-size:12px;color:var(--muted);margin-top:3px}
+.merhint{font-size:12px;color:var(--muted);margin:2px 0 22px}
+.merhint b{color:var(--ink);font-weight:600}
+
+.tbl-title{font-family:'Space Grotesk';font-weight:600;font-size:14px;margin:22px 0 9px;display:flex;align-items:baseline;gap:10px}
+.tbl-title span{font-size:12px;color:var(--muted);font-weight:400;font-family:'IBM Plex Sans'}
+.scroll{overflow-x:auto;border:1px solid var(--line2);border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:8px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;border-bottom:1.5px solid var(--line);background:var(--ground);position:sticky;top:0}
+tbody td:not(:first-child){font-family:'IBM Plex Mono';font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--blue-bg)}
+tr.total td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:none;background:var(--ground)}
+.collapse{max-height:430px;overflow:auto}
+
+.ai-out{margin-top:14px;background:var(--ground);border:1px solid var(--line2);border-left:3px solid var(--blue);border-radius:2px;padding:16px 18px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;display:none}
+.ai-out.show{display:block}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;margin-right:7px;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{margin-top:40px;text-align:center;font-size:12px;color:var(--muted)}
+.foot b{color:var(--blue);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="mast">
+      <div class="brand">Modonix<span class="dot">.</span> <span class="brandsub">Daily Google Metrics</span></div>
+    </div>
+    <div class="tagline" style="padding-bottom:18px">Reads your daily Google Ads metrics straight from the sheet your script fills, with <span class="mono">MER and ROAS calculated the right way</span>, an AI read, and a branded PDF.</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="stage" id="s1">
+    <div class="stage-h"><div class="stage-n">01</div><div class="stage-t">Load your daily data</div><div class="stage-sub">live from your Google Sheet, or a file</div></div>
+    <div class="stage-body">
+      <div class="sheetbar">
+        <label class="sheetlabel">Live Google Sheet</label>
+        <div class="sheetrow">
+          <input type="text" id="sheetUrl" value="https://docs.google.com/spreadsheets/d/1Nw8QxkiZsyuHqEeNEQ4j7AjQsAwFQR1k30FGzTAYD_M/edit?gid=2128368389" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+          <button class="accent" onclick="loadFromSheet()">Load</button>
+          <button class="ghost" id="refreshBtn" onclick="loadFromSheet()" style="display:none">Refresh</button>
+        </div>
+        <div class="note">Reads your live sheet directly once the page is opened from a real web address (your github.io link). Your sheet is already set to Anyone with the link, so nothing else is needed. Stays current as the script writes new days, and remembers the link on this device.</div>
+      </div>
+      <div class="ordiv"><span>or load a file</span></div>
+      <div class="drop" id="drop" onclick="document.getElementById('file').click()">
+        <button class="accent" type="button">Choose file</button>
+        <p>Drop a <b>.xlsx workbook</b> or a <b>CSV</b> in the daily format here.</p>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="ghost" onclick="downloadTemplate()">Download blank CSV template</button>
+        <button class="ghost" id="clearBtn" onclick="clearAll()" style="display:none">Clear and load another</button>
+        <span class="note" style="margin:0">One row per day. Rates as decimals (0.013 = 1.30%).</span>
+      </div>
+      <div class="cols">
+        <span class="col-chip"><b>Reads:</b></span>
+        <span class="col-chip">CTR</span><span class="col-chip">Conversion rate</span><span class="col-chip">Impression share</span>
+        <span class="col-chip">Avg CPC</span><span class="col-chip">CPA</span><span class="col-chip">PPC revenue</span>
+        <span class="col-chip">Website revenue</span><span class="col-chip">Cost</span>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+  </section>
+
+  <section class="stage muted-stage" id="s2">
+    <div class="stage-h"><div class="stage-n">02</div><div class="stage-t">KPI dashboard</div><div class="stage-sub" id="s2sub"></div></div>
+    <div class="filter" id="filter">
+      <div class="field"><label>From</label><input type="date" id="from" onchange="manualRange()"></div>
+      <div class="field"><label>To</label><input type="date" id="to" onchange="manualRange()"></div>
+      <div class="field"><label>Quick range</label>
+        <div class="presets" id="presets">
+          <button class="preset on" data-p="all" onclick="preset('all')">All</button>
+          <button class="preset" data-p="m" onclick="preset('m')">This month</button>
+          <button class="preset" data-p="30" onclick="preset('30')">30d</button>
+          <button class="preset" data-p="90" onclick="preset('90')">90d</button>
+          <button class="preset" data-p="ytd" onclick="preset('ytd')">YTD</button>
+        </div>
+      </div>
+      <div class="field"><label>Show as year</label><input type="text" id="yearOv" placeholder="file dates" style="width:110px" onchange="applyYear()"></div>
+      <div class="spacer"></div>
+      <button class="ghost" onclick="clearAll()">Clear</button>
+      <button class="accent" onclick="exportPDF()">Export PDF</button>
+    </div>
+    <div class="stage-body" id="dash"></div>
+  </section>
+
+  <section class="stage muted-stage" id="s3">
+    <div class="stage-h"><div class="stage-n">03</div><div class="stage-t">AI read</div><div class="stage-sub">an operator-level read of the window you are viewing</div></div>
+    <div class="stage-body">
+      <div class="btn-row">
+        <input type="password" id="apikey" placeholder="Anthropic API key (optional)" style="min-width:280px;flex:1">
+        <button class="accent" onclick="runAI()" id="aiBtn">Read my KPIs</button>
+      </div>
+      <div class="note">No key needed when this runs inside Claude. When self-hosted, paste your Anthropic key. The key stays in your browser.</div>
+      <div class="ai-out" id="aiOut"></div>
+    </div>
+  </section>
+
+  <div class="foot">Prepared by <b>Modonix</b></div>
+</div>
+
+<script>
+/* ---------- state ---------- */
+let RAW=[];            // original parsed records (file dates)
+let RECS=[];           // [{date:Date, ctr,convRate,imprShare,cpc,cpa,ppcRev,webRev,cost}] (working, may be year-relabeled)
+let MIN=null,MAX=null;  // date bounds
+let lastDash=null;
+
+/* ---------- helpers ---------- */
+function normalize(s){return String(s==null?'':s).toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
+function num(v){if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;const n=parseFloat(String(v).replace(/[$,%\s]/g,''));return isFinite(n)?n:null;}
+function excelToDate(n){return new Date(Math.round((n-25569)*86400*1000));}
+function toCell(v){
+  if(v instanceof Date)return isNaN(v)?null:v;
+  if(typeof v==='number'){if(v>40000&&v<60000)return excelToDate(v);return null;}
+  const s=String(v).trim();const d=new Date(s);
+  if(!isNaN(d)&&/\d{4}|\d{1,2}[\/\-]\d{1,2}/.test(s))return d;
+  return null;
+}
+function isDateCell(v){return toCell(v)!==null;}
+function ymd(d){return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}
+function ym(d){return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');}
+function monthName(key){const [y,m]=key.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y;}
+function pct(x){return x==null?'-':(x*100).toFixed(2)+'%';}
+function money(x){return x==null?'-':'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function money0(x){return x==null?'-':'$'+Math.round(x).toLocaleString('en-US');}
+function roas(x){return (x==null||!isFinite(x))?'-':x.toFixed(2)+'x';}
+function fix2(x){return x==null?'-':x.toFixed(2);}
+function mean(arr){const v=arr.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;}
+function setStatus(msg,type){const el=document.getElementById('status');el.className='status '+type;el.innerHTML=msg;}
+
+/* ---------- metric label matcher (wide workbook) ---------- */
+function metricForLabel(label){
+  const n=normalize(label);
+  if(!n)return null;
+  if(n==='cost')return 'cost';
+  if(n.includes('cost per click'))return 'cpc';
+  if(n.includes('cost per action')||n.includes('cost per conversion'))return 'cpa';
+  if(n.includes('click')&&n.includes('through'))return 'ctr';
+  if(n.includes('conversion rate'))return 'convRate';
+  if(n.includes('impression share'))return 'imprShare';
+  if(n.includes('ppc revenue'))return 'ppcRev';
+  if(n.includes('website revenue'))return 'webRev';
+  return null;
+}
+const METRICS=['ctr','convRate','imprShare','cpc','cpa','ppcRev','webRev','cost'];
+
+/* ---------- long format header map ---------- */
+const HMAP={};
+[['date','date'],['day','date'],
+ ['ctr','ctr'],['click through rate','ctr'],['average click through rate','ctr'],['clickthrough rate','ctr'],
+ ['conversion rate','convRate'],['conv rate','convRate'],['cvr','convRate'],
+ ['impression share','imprShare'],['impr share','imprShare'],
+ ['cpc','cpc'],['average cost per click','cpc'],['avg cpc','cpc'],['cost per click','cpc'],
+ ['cpa','cpa'],['cost per action','cpa'],['cost per conversion','cpa'],['cost per acquisition','cpa'],
+ ['ppc revenue','ppcRev'],['conversion value','ppcRev'],['ad revenue','ppcRev'],
+ ['website revenue','webRev'],['total revenue','webRev'],['store revenue','webRev'],['web revenue','webRev'],
+ ['cost','cost'],['ad spend','cost'],['spend','cost']
+].forEach(([k,v])=>HMAP[k]=v);
+
+/* ---------- parsers ---------- */
+function parseWide(sheets){
+  const recs=[];
+  for(const sh of sheets){
+    const aoa=sh.aoa;if(!aoa.length)continue;
+    let dateRow=-1,best=0;
+    for(let r=0;r<aoa.length;r++){
+      let c=0;for(const v of aoa[r])if(isDateCell(v))c++;
+      if(c>best&&c>=3){best=c;dateRow=r;}
+    }
+    if(dateRow<0)continue;
+    const dateCols=[];
+    aoa[dateRow].forEach((v,c)=>{const d=toCell(v);if(d)dateCols.push({c,d});});
+    const mrow={};
+    for(let r=0;r<aoa.length;r++){
+      const k=metricForLabel(aoa[r][0])||metricForLabel(aoa[r][1]);
+      if(k&&!(k in mrow))mrow[k]=r;
+    }
+    for(const {c,d} of dateCols){
+      const rec={date:new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))};
+      for(const k of METRICS)rec[k]=('cost' in mrow||k in mrow)?num(aoa[mrow[k]]?.[c]):null;
+      if((rec.cost!=null&&rec.cost>0)||(rec.ppcRev!=null&&rec.ppcRev>0)||(rec.webRev!=null&&rec.webRev>0))recs.push(rec);
+    }
+  }
+  return recs;
+}
+function parseLong(aoa){
+  if(!aoa.length)return [];
+  let hr=-1;
+  for(let r=0;r<Math.min(5,aoa.length);r++){const hits=aoa[r].map(normalize).filter(h=>HMAP[h]).length;if(hits>=3){hr=r;break;}}
+  if(hr<0)return [];
+  const idx={};aoa[hr].forEach((h,i)=>{const k=HMAP[normalize(h)];if(k&&!(k in idx))idx[k]=i;});
+  if(!('date' in idx))return [];
+  const recs=[];
+  for(let r=hr+1;r<aoa.length;r++){
+    const row=aoa[r];if(!row||!row.length)continue;
+    const d=toCell(row[idx.date]);if(!d)continue;
+    const rec={date:new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))};
+    for(const k of METRICS)rec[k]=(k in idx)?num(row[idx[k]]):null;
+    if((rec.cost!=null&&rec.cost>0)||(rec.ppcRev!=null&&rec.ppcRev>0)||(rec.webRev!=null&&rec.webRev>0))recs.push(rec);
+  }
+  return recs;
+}
+
+/* ---------- ingest ---------- */
+function ingestWorkbook(sheets){
+  const wide=sheets.filter(s=>/.+-\s*ppc\s*-?\s*kpi$/i.test(normalize(s.name).replace(/ /g,''))||/-ppc-kpi$/i.test(s.name.toLowerCase()));
+  let recs;
+  if(wide.length)recs=parseWide(wide);
+  else recs=parseLong(sheets[0].aoa);
+  finish(recs);
+}
+function finish(recs){
+  if(!recs.length){setStatus('I could not find daily KPI rows in that file. Check it has your metric rows (or use the CSV template).','err');return;}
+  recs.sort((a,b)=>a.date-b.date);
+  RAW=recs;
+  document.getElementById('s2').classList.remove('muted-stage');
+  document.getElementById('s3').classList.remove('muted-stage');
+  document.getElementById('clearBtn').style.display='';
+  const months=new Set(recs.map(r=>ym(r.date))).size;
+  const yrs=[...new Set(recs.map(r=>r.date.getUTCFullYear()))].sort();
+  setStatus('Loaded <b>'+recs.length+'</b> days across <b>'+months+'</b> month'+(months>1?'s':'')+'. The date cells in your file say <b>'+yrs.join(', ')+'</b>. If that is wrong, type the correct year in <b>Show as year</b> below and it relabels everything.','ok');
+  applyYear();
+}
+function applyYear(){
+  if(!RAW.length)return;
+  const raw=(document.getElementById('yearOv').value||'').trim();
+  const y=parseInt(raw,10);
+  if(raw&&y>=2000&&y<2100){
+    RECS=RAW.map(r=>({...r,date:new Date(Date.UTC(y,r.date.getUTCMonth(),r.date.getUTCDate()))}));
+  }else{
+    RECS=RAW.map(r=>({...r}));
+  }
+  RECS.sort((a,b)=>a.date-b.date);
+  MIN=RECS[0].date;MAX=RECS[RECS.length-1].date;
+  const f=document.getElementById('from'),t=document.getElementById('to');
+  f.value=ymd(MIN);t.value=ymd(MAX);f.min=ymd(MIN);f.max=ymd(MAX);t.min=ymd(MIN);t.max=ymd(MAX);
+  preset('all');
+}
+function clearAll(){
+  RAW=[];RECS=[];MIN=MAX=null;lastDash=null;
+  document.getElementById('file').value='';
+  document.getElementById('yearOv').value='';
+  document.getElementById('dash').innerHTML='';
+  document.getElementById('s2sub').textContent='';
+  const ai=document.getElementById('aiOut');ai.classList.remove('show');ai.textContent='';
+  document.getElementById('s2').classList.add('muted-stage');
+  document.getElementById('s3').classList.add('muted-stage');
+  document.getElementById('clearBtn').style.display='none';
+  const st=document.getElementById('status');st.className='status';st.innerHTML='';
+}
+
+/* ---------- file handling ---------- */
+function parseCSV(text){
+  const rows=[];let i=0,field='',row=[],inQ=false;
+  while(i<text.length){const c=text[i];
+    if(inQ){if(c==='"'){if(text[i+1]==='"'){field+='"';i++;}else inQ=false;}else field+=c;}
+    else{if(c==='"')inQ=true;else if(c===','){row.push(field);field='';}
+      else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);field='';if(row.length>1||row[0]!=='')rows.push(row);row=[];}
+      else field+=c;}
+    i++;}
+  if(field!==''||row.length){row.push(field);rows.push(row);}
+  return rows;
+}
+function handleFile(file){
+  const name=(file.name||'').toLowerCase();const rd=new FileReader();
+  if(name.endsWith('.csv')){
+    rd.onload=e=>{try{finish(parseLong(parseCSV(e.target.result)));}catch(err){setStatus('Could not read that CSV. '+err.message,'err');}};
+    rd.readAsText(file);return;
+  }
+  rd.onload=e=>{
+    if(typeof XLSX==='undefined'){setStatus('The spreadsheet reader did not load (network or ad-blocker). Save your file as <b>CSV</b> and drop it in, that always works.','err');return;}
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const sheets=wb.SheetNames.map(n=>({name:n,aoa:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}));
+      ingestWorkbook(sheets);
+    }catch(err){setStatus('Could not read that file. '+err.message,'err');}
+  };
+  rd.readAsArrayBuffer(file);
+}
+const drop=document.getElementById('drop');
+document.getElementById('file').addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0]);});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+
+/* Published-CSV link kept only as a silent fallback if the clean read fails. */
+var PUBCSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vTAbdeIiz7sovPUIfj1jG3Or7IGIDQlyLRFT15Xw2ak58_pwAwDLXqqHzaq6DVuZ-aQQrc_dLT2EcMM/pub?gid=2128368389&single=true&output=csv';
+
+function extractSheet(raw){
+  var id=(raw.match(/\/d\/([a-zA-Z0-9-_]+)/)||[])[1];
+  if(id==='e') id=null;                                  // /d/e/ is a published link, not a doc id
+  if(!id && /^[a-zA-Z0-9-_]{20,}$/.test(raw)) id=raw;
+  var gid=(raw.match(/[?#&]gid=(\d+)/)||[])[1]||'0';
+  return id?{id:id,gid:gid}:null;
+}
+function gvizVal(cell){
+  if(cell==null) return '';
+  var v=cell.v;
+  if(typeof v==='string'){
+    var m=v.match(/^Date\((\d+),(\d+),(\d+)/);
+    if(m) return (+m[1])+'-'+String(+m[2]+1).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0');
+  }
+  return (v==null?'':v);
+}
+function rowsFromGviz(resp){
+  if(!resp || resp.status==='error') return null;
+  var t=resp.table||{};
+  var header=(t.cols||[]).map(function(c){return c.label||'';});
+  var rows=(t.rows||[]).map(function(r){return (r.c||[]).map(gvizVal);});
+  if(header.filter(Boolean).length<3 && rows.length) header=rows.shift();
+  return [header].concat(rows);
+}
+function showLoaded(recs){finish(recs);document.getElementById('refreshBtn').style.display='';}
+
+function loadFromSheet(){
+  var raw=(document.getElementById('sheetUrl').value||'').trim();
+  if(!raw && !PUBCSV){setStatus('Paste your reader link first.','err');return;}
+  try{if(raw)localStorage.setItem('modonix_kpi_sheet2',raw);}catch(e){}
+  setStatus('Loading from your Google Sheet&hellip;','ok');
+  if(/script\.google\.com|\/macros\/|\/exec/.test(raw)){webAppLoad(raw);return;}
+  var s=extractSheet(raw);
+  if(s) gvizLoad(s,function(ok){if(!ok)relayLoad();});
+  else relayLoad();
+}
+function webAppLoad(u){
+  fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(j){
+      if(j&&j.error){setStatus('The reader replied: '+j.error,'err');return;}
+      var aoa=(j&&j.values)||[];
+      var recs;try{recs=parseLong(aoa);}catch(e){recs=[];}
+      if(!recs||!recs.length){setStatus('Connected to your sheet, but no daily rows yet. Hit <b>Refresh</b> once a day has been written.','err');return;}
+      showLoaded(recs);
+    })
+    .catch(function(err){setStatus('Could not reach your in-account reader ('+err.message+'). In Apps Script, redeploy it with <b>Who has access: Anyone</b>, then paste the new link that ends in <b>/exec</b>.','err');});
+}
+function gvizLoad(s,cb){
+  var name='modonixGviz_'+Date.now(),done=false,tag=document.createElement('script');
+  function cleanup(){try{delete window[name];}catch(e){window[name]=undefined;}if(tag.parentNode)tag.parentNode.removeChild(tag);}
+  function fin(ok){if(done)return;done=true;cleanup();cb(ok);}
+  window[name]=function(resp){
+    var aoa=rowsFromGviz(resp),recs=null;
+    if(aoa){try{recs=parseLong(aoa);}catch(e){recs=null;}}
+    if(recs&&recs.length){showLoaded(recs);fin(true);}else fin(false);
+  };
+  tag.onerror=function(){fin(false);};
+  tag.src='https://docs.google.com/spreadsheets/d/'+s.id+'/gviz/tq?tqx=out:json;responseHandler:'+name+'&gid='+s.gid+'&headers=1';
+  document.body.appendChild(tag);
+  setTimeout(function(){fin(false);},10000);
+}
+function relayLoad(){
+  if(!PUBCSV){setStatus('Could not read the sheet. Make sure it is set to <b>Anyone with the link &gt; Viewer</b>.','err');return;}
+  setStatus('Finishing the read&hellip;','ok');
+  fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(PUBCSV)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(txt){
+      var recs;try{recs=parseLong(parseCSV(txt));}catch(e){recs=[];}
+      if(!recs||!recs.length){setStatus('Reached the sheet but found no daily rows yet. Hit <b>Refresh</b> once the script has written a day.','err');return;}
+      showLoaded(recs);
+    })
+    .catch(function(err){setStatus('Could not read the sheet ('+err.message+'). Make sure it is <b>Anyone with the link &gt; Viewer</b>, or still Published to web as CSV.','err');});
+}
+
+
+function downloadTemplate(){
+  const head=['Date','CTR','Conversion Rate','Impression Share','Avg CPC','CPA','PPC Revenue','Website Revenue','Cost'];
+  const ex=['2026-01-01','0.0130','0.0170','0.85','0.95','45.00','900.00','3500.00','340.00'];
+  const csv=head.join(',')+'\n'+ex.join(',')+'\n';
+  dl(new Blob([csv],{type:'text/csv'}),'marketing_kpi_template.csv');
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);}
+
+/* ---------- date window ---------- */
+function setPresetOn(p){document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('on',b.dataset.p===p));}
+function preset(p){
+  let from=MIN,to=MAX;const last=MAX;
+  if(p==='m'){from=new Date(Date.UTC(last.getUTCFullYear(),last.getUTCMonth(),1));}
+  else if(p==='30'){from=new Date(last);from.setUTCDate(from.getUTCDate()-29);}
+  else if(p==='90'){from=new Date(last);from.setUTCDate(from.getUTCDate()-89);}
+  else if(p==='ytd'){from=new Date(Date.UTC(last.getUTCFullYear(),0,1));}
+  if(from<MIN)from=MIN;
+  document.getElementById('from').value=ymd(from);
+  document.getElementById('to').value=ymd(to);
+  setPresetOn(p);
+  compute(from,to);
+}
+function manualRange(){
+  setPresetOn('');
+  const f=document.getElementById('from').value,t=document.getElementById('to').value;
+  if(!f||!t)return;
+  compute(new Date(f+'T00:00:00Z'),new Date(t+'T00:00:00Z'));
+}
+
+/* ---------- compute ---------- */
+function compute(from,to){
+  const rows=RECS.filter(r=>r.date>=from&&r.date<=to);
+  if(!rows.length){document.getElementById('dash').innerHTML='<p class="note">No days in this range.</p>';lastDash=null;return;}
+  const sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0);
+  const sumCost=sum('cost'),sumPpc=sum('ppcRev'),sumWeb=sum('webRev');
+  const d={
+    from:ymd(from),to:ymd(to),days:rows.length,
+    sumCost,sumPpc,sumWeb,
+    ppcRoas:sumCost?sumPpc/sumCost:null,
+    mer:(sumCost&&sumWeb>0)?sumWeb/sumCost:null,
+    avgCtr:mean(rows.map(r=>r.ctr)),avgConv:mean(rows.map(r=>r.convRate)),
+    avgImpr:mean(rows.map(r=>r.imprShare)),avgCpc:mean(rows.map(r=>r.cpc)),avgCpa:mean(rows.map(r=>r.cpa)),
+    rows
+  };
+  // monthly groups
+  const mk={};
+  for(const r of rows){const k=ym(r.date);(mk[k]=mk[k]||[]).push(r);}
+  d.months=Object.keys(mk).sort().map(k=>{
+    const g=mk[k];const sc=g.reduce((a,r)=>a+(r.cost||0),0),sp=g.reduce((a,r)=>a+(r.ppcRev||0),0),sw=g.reduce((a,r)=>a+(r.webRev||0),0);
+    return {key:k,days:g.length,cost:sc,ppc:sp,web:sw,ppcRoas:sc?sp/sc:null,mer:(sc&&sw>0)?sw/sc:null,
+      ctr:mean(g.map(r=>r.ctr)),conv:mean(g.map(r=>r.convRate)),impr:mean(g.map(r=>r.imprShare)),
+      cpc:mean(g.map(r=>r.cpc)),cpa:mean(g.map(r=>r.cpa))};
+  });
+  lastDash=d;render(d);
+}
+
+/* ---------- render ---------- */
+function render(d){
+  document.getElementById('s2sub').textContent=d.from+'  to  '+d.to+'  ('+d.days+' days)';
+  let h='<div class="kpis">';
+  h+=card('hero','MER (total revenue ROAS)',roas(d.mer),d.mer==null?'add website revenue':'website revenue / cost');
+  h+=card('','PPC ROAS',roas(d.ppcRoas),'ppc revenue / cost');
+  h+=card('','Ad spend',money0(d.sumCost),d.days+' days');
+  h+=card('','Website revenue',money0(d.sumWeb),'total store');
+  h+=card('','PPC revenue',money0(d.sumPpc),'ad-attributed');
+  h+='</div>';
+  if(d.mer==null)
+    h+='<div class="merhint">MER shows a dash because <b>website revenue is still blank</b>. The script fills the seven Google Ads metrics automatically; once website revenue is in (GA4, Shopify, or typed in), MER appears. PPC ROAS already works.</div>';
+  else
+    h+='<div class="merhint">MER and ROAS here use <b>total revenue divided by total cost</b> over the window, not the average of daily ratios. That is the correct period figure.</div>';
+  h+='<div class="kpis" style="margin-bottom:22px">';
+  h+=card('','Avg CTR',pct(d.avgCtr),'daily average');
+  h+=card('','Avg conversion rate',pct(d.avgConv),'daily average');
+  h+=card('','Avg impression share',pct(d.avgImpr),'daily average');
+  h+=card('','Avg CPC',money(d.avgCpc),'daily average');
+  h+=card('','Avg CPA',money(d.avgCpa),'daily average');
+  h+='</div>';
+
+  // monthly
+  h+='<div class="tbl-title">By month <span>totals for revenue and cost, correct ROAS and MER, daily averages for the rates</span></div>';
+  h+='<div class="scroll"><table><thead><tr><th>Month</th><th>Days</th><th>Ad spend</th><th>PPC rev</th><th>Website rev</th><th>PPC ROAS</th><th>MER</th><th>CTR</th><th>Conv</th><th>Impr share</th><th>CPC</th><th>CPA</th></tr></thead><tbody>';
+  for(const m of d.months){
+    h+='<tr><td>'+monthName(m.key)+'</td><td>'+m.days+'</td><td>'+money0(m.cost)+'</td><td>'+money0(m.ppc)+'</td><td>'+money0(m.web)+'</td><td>'+roas(m.ppcRoas)+'</td><td>'+roas(m.mer)+'</td><td>'+pct(m.ctr)+'</td><td>'+pct(m.conv)+'</td><td>'+pct(m.impr)+'</td><td>'+money(m.cpc)+'</td><td>'+money(m.cpa)+'</td></tr>';
+  }
+  h+='<tr class="total"><td>Window</td><td>'+d.days+'</td><td>'+money0(d.sumCost)+'</td><td>'+money0(d.sumPpc)+'</td><td>'+money0(d.sumWeb)+'</td><td>'+roas(d.ppcRoas)+'</td><td>'+roas(d.mer)+'</td><td>'+pct(d.avgCtr)+'</td><td>'+pct(d.avgConv)+'</td><td>'+pct(d.avgImpr)+'</td><td>'+money(d.avgCpc)+'</td><td>'+money(d.avgCpa)+'</td></tr>';
+  h+='</tbody></table></div>';
+
+  // daily
+  h+='<div class="tbl-title">By day <span>'+d.days+' days in this window</span></div>';
+  h+='<div class="scroll collapse"><table><thead><tr><th>Date</th><th>CTR</th><th>Conv</th><th>Impr share</th><th>CPC</th><th>CPA</th><th>PPC rev</th><th>Website rev</th><th>Cost</th><th>PPC ROAS</th><th>MER</th></tr></thead><tbody>';
+  for(const r of d.rows){
+    const pr=r.cost?(r.ppcRev||0)/r.cost:null,me=r.cost?(r.webRev||0)/r.cost:null;
+    h+='<tr><td>'+ymd(r.date)+'</td><td>'+pct(r.ctr)+'</td><td>'+pct(r.convRate)+'</td><td>'+pct(r.imprShare)+'</td><td>'+money(r.cpc)+'</td><td>'+money(r.cpa)+'</td><td>'+money(r.ppcRev)+'</td><td>'+money(r.webRev)+'</td><td>'+money(r.cost)+'</td><td>'+roas(pr)+'</td><td>'+roas(me)+'</td></tr>';
+  }
+  h+='</tbody></table></div>';
+  document.getElementById('dash').innerHTML=h;
+}
+function card(cls,label,val,sub){return '<div class="kpi '+cls+'"><div class="v">'+val+'</div><div class="l">'+label+'</div><div class="s">'+sub+'</div></div>';}
+
+/* ---------- AI read ---------- */
+async function runAI(){
+  if(!lastDash){alert('Load your data first.');return;}
+  const btn=document.getElementById('aiBtn'),out=document.getElementById('aiOut');
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span>Reading';
+  out.classList.add('show');out.textContent='';
+  const d=lastDash;
+  const summary={window:d.from+' to '+d.to,days:d.days,
+    adSpend:Math.round(d.sumCost),ppcRevenue:Math.round(d.sumPpc),websiteRevenue:Math.round(d.sumWeb),
+    ppcRoas:d.ppcRoas==null?null:+d.ppcRoas.toFixed(2),mer:d.mer==null?null:+d.mer.toFixed(2),
+    avgCtr:d.avgCtr==null?null:+(d.avgCtr*100).toFixed(2),avgConversionRate:d.avgConv==null?null:+(d.avgConv*100).toFixed(2),
+    avgImpressionShare:d.avgImpr==null?null:+(d.avgImpr*100).toFixed(1),avgCpc:d.avgCpc==null?null:+d.avgCpc.toFixed(2),avgCpa:d.avgCpa==null?null:+d.avgCpa.toFixed(2),
+    byMonth:d.months.map(m=>({month:m.key,adSpend:Math.round(m.cost),websiteRevenue:Math.round(m.web),ppcRoas:m.ppcRoas==null?null:+m.ppcRoas.toFixed(2),mer:m.mer==null?null:+m.mer.toFixed(2),avgImpressionShare:m.impr==null?null:+(m.impr*100).toFixed(1)}))};
+  const prompt='You are a paid-media advisor reading a B2B e-commerce advertiser\'s Google Ads KPI dashboard. MER is total website revenue divided by ad cost; PPC ROAS is ad-attributed revenue divided by ad cost. Percentages are already in percent. Here is the window as JSON:\n\n'+JSON.stringify(summary,null,1)+'\n\nGive a tight operator-level read in plain prose. No headers, no bullet lists, no em dashes. Call out where efficiency is strong or weak, any month that breaks trend, what the impression share is telling them about headroom, and the two or three things to act on first. Be specific with the numbers. Under 200 words.';
+  try{
+    const key=document.getElementById('apikey').value.trim();
+    const headers={'Content-Type':'application/json'};
+    if(key){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';headers['anthropic-dangerous-direct-browser-access']='true';}
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers,
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1200,messages:[{role:'user',content:prompt}]})});
+    if(!res.ok)throw new Error('HTTP '+res.status+(res.status===401?' — API key needed for self-hosted use':''));
+    const data=await res.json();
+    out.textContent=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim()||'No text returned.';
+  }catch(err){out.textContent='Could not reach the model: '+err.message+'\n\nCheck your API key, or run it inside Claude where no key is needed.';}
+  finally{btn.disabled=false;btn.textContent='Read my KPIs';}
+}
+
+/* ---------- PDF (dependency-free) ---------- */
+function pdfAsc(s){return String(s).replace(/[—–]/g,'-').replace(/[·•]/g,'|').replace(/≈/g,'~').replace(/[^\x20-\x7E]/g,'');}
+function pdfEsc(s){return pdfAsc(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');}
+function pdfCol(cells,widths,aligns){return cells.map((c,i)=>aligns[i]==='r'?String(c).padStart(widths[i]):String(c).padEnd(widths[i])).join(' ');}
+function buildPDF(blocks){
+  const PW=612,PH=792,L=54,top=748,bottom=54,fmap={H:'F1',B:'F2',C:'F3'};
+  let pages=[],cur='',y=top;const flush=()=>{pages.push(cur);cur='';y=top;};
+  for(const b of blocks){
+    if(b.gap!=null){y-=b.gap;if(y<bottom)flush();continue;}
+    const lh=b.size+4;if(y-lh<bottom)flush();
+    const c=b.color||[0,0,0];
+    cur+='BT '+c[0]+' '+c[1]+' '+c[2]+' rg /'+fmap[b.font]+' '+b.size+' Tf '+L+' '+y.toFixed(1)+' Td ('+pdfEsc(b.text)+') Tj ET\n';
+    y-=lh;
+  }
+  pages.push(cur);if(!pages.length)pages=[''];
+  const contentNums=[],pageNums=[];let n=5;
+  for(let i=0;i<pages.length;i++){contentNums.push(++n);pageNums.push(++n);}
+  let pdf='%PDF-1.4\n',off={};
+  const add=(num,body)=>{off[num]=pdf.length;pdf+=num+' 0 obj\n'+body+'\nendobj\n';};
+  add(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  add(2,'<< /Type /Pages /Kids ['+pageNums.map(p=>p+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
+  add(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  add(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  add(5,'<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>');
+  for(let i=0;i<pages.length;i++){
+    const s=pages[i];
+    add(contentNums[i],'<< /Length '+s.length+' >>\nstream\n'+s+'endstream');
+    add(pageNums[i],'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents '+contentNums[i]+' 0 R >>');
+  }
+  const xref=pdf.length,count=n+1;
+  pdf+='xref\n0 '+count+'\n0000000000 65535 f \n';
+  for(let i=1;i<count;i++)pdf+=String(off[i]||0).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  const bytes=new Uint8Array(pdf.length);for(let i=0;i<pdf.length;i++)bytes[i]=pdf.charCodeAt(i)&0xff;
+  return bytes;
+}
+function exportPDF(){
+  if(!lastDash){alert('Load your data first, then export.');return;}
+  const d=lastDash,B=[];
+  const MBLUE=[0.086,0.282,0.494];
+  const P=(font,size,text,color)=>B.push({font,size,text,color});
+  const G=g=>B.push({gap:g});
+  P('B',16,'MODONIX',MBLUE);
+  P('B',18,'Daily Google Metrics Report');
+  P('H',10,'Window '+d.from+' to '+d.to+'    '+d.days+' days    generated '+new Date().toISOString().slice(0,10));
+  P('H',9,'Prepared by Modonix',MBLUE);
+  G(12);
+  P('B',12,'Headline (window)',MBLUE);G(4);
+  P('C',10,pdfCol(['MER (total revenue ROAS)',roas(d.mer)],[30,12],['l','l']));
+  P('C',10,pdfCol(['PPC ROAS',roas(d.ppcRoas)],[30,12],['l','l']));
+  P('C',10,pdfCol(['Ad spend',money0(d.sumCost)],[30,14],['l','l']));
+  P('C',10,pdfCol(['Website revenue',money0(d.sumWeb)],[30,14],['l','l']));
+  P('C',10,pdfCol(['PPC revenue',money0(d.sumPpc)],[30,14],['l','l']));
+  P('C',10,pdfCol(['Avg CTR / Conv / Impr',pct(d.avgCtr)+'  '+pct(d.avgConv)+'  '+pct(d.avgImpr)],[30,30],['l','l']));
+  P('C',10,pdfCol(['Avg CPC / CPA',money(d.avgCpc)+'  '+money(d.avgCpa)],[30,30],['l','l']));
+  P('C',9,'MER and ROAS = total revenue / total cost over the window.');
+  G(14);
+  P('B',12,'By month',MBLUE);G(4);
+  const cw=[9,5,11,11,8,8,8,8,8],ca=['l','r','r','r','r','r','r','r','r'];
+  P('C',9,pdfCol(['Month','Days','Ad spend','Website','PPC ROAS','MER','CTR','Conv','ImprSh'],cw,ca));
+  P('C',9,'-'.repeat(cw.reduce((a,b)=>a+b,0)+8));
+  for(const m of d.months){
+    P('C',9,pdfCol([monthName(m.key),m.days,money0(m.cost),money0(m.web),roas(m.ppcRoas),roas(m.mer),pct(m.ctr),pct(m.conv),pct(m.impr)],cw,ca));
+  }
+  P('C',9,pdfCol(['WINDOW',d.days,money0(d.sumCost),money0(d.sumWeb),roas(d.ppcRoas),roas(d.mer),pct(d.avgCtr),pct(d.avgConv),pct(d.avgImpr)],cw,ca));
+  G(18);
+  P('H',8,'Prepared by Modonix',MBLUE);
+  dl(new Blob([buildPDF(B)],{type:'application/pdf'}),'daily_google_metrics_report.pdf');
+}
+
+/* ---------- restore saved sheet link and auto-load ---------- */
+(function(){
+  try{
+    const el=document.getElementById('sheetUrl');
+    const saved=localStorage.getItem('modonix_kpi_sheet2')||(el?el.value.trim():'');
+    if(saved){el.value=saved;loadFromSheet();}
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
