@@ -127,7 +127,7 @@ tr.total td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:none
           <button class="accent" onclick="loadFromSheet()">Load</button>
           <button class="ghost" id="refreshBtn" onclick="loadFromSheet()" style="display:none">Refresh</button>
         </div>
-        <div class="note">Reads your live sheet directly once the page is opened from a real web address (your github.io link). Your sheet is already set to Anyone with the link, so nothing else is needed. Stays current as the script writes new days, and remembers the link on this device.</div>
+        <div class="note">Reads your live sheet directly when opened from your github.io address. Stays current as the script writes new days. Hit Refresh to pull the latest.</div>
       </div>
       <div class="ordiv"><span>or load a file</span></div>
       <div class="drop" id="drop" onclick="document.getElementById('file').click()">
@@ -167,6 +167,7 @@ tr.total td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:none
       <div class="field"><label>Show as year</label><input type="text" id="yearOv" placeholder="file dates" style="width:110px" onchange="applyYear()"></div>
       <div class="spacer"></div>
       <button class="ghost" onclick="clearAll()">Clear</button>
+      <button class="ghost" onclick="exportCSV()">Export CSV</button>
       <button class="accent" onclick="exportPDF()">Export PDF</button>
     </div>
     <div class="stage-body" id="dash"></div>
@@ -196,13 +197,18 @@ let lastDash=null;
 
 /* ---------- helpers ---------- */
 function normalize(s){return String(s==null?'':s).toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
-function num(v){if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;const n=parseFloat(String(v).replace(/[$,%\s]/g,''));return isFinite(n)?n:null;}
+function num(v){if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;var s=String(v);var isPct=/%/.test(s);var n=parseFloat(s.replace(/[$,%\s]/g,''));if(!isFinite(n))return null;return isPct?n/100:n;}
 function excelToDate(n){return new Date(Math.round((n-25569)*86400*1000));}
 function toCell(v){
-  if(v instanceof Date)return isNaN(v)?null:v;
+  if(v instanceof Date)return isNaN(v)?null:new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate()));
   if(typeof v==='number'){if(v>40000&&v<60000)return excelToDate(v);return null;}
-  const s=String(v).trim();const d=new Date(s);
-  if(!isNaN(d)&&/\d{4}|\d{1,2}[\/\-]\d{1,2}/.test(s))return d;
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if(m)return new Date(Date.UTC(+m[3],+m[1]-1,+m[2]));
+  const d=new Date(s);
+  if(!isNaN(d)&&/\d{4}/.test(s))return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
   return null;
 }
 function isDateCell(v){return toCell(v)!==null;}
@@ -265,7 +271,7 @@ function parseWide(sheets){
       if(k&&!(k in mrow))mrow[k]=r;
     }
     for(const {c,d} of dateCols){
-      const rec={date:new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))};
+      const rec={date:new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))};
       for(const k of METRICS)rec[k]=('cost' in mrow||k in mrow)?num(aoa[mrow[k]]?.[c]):null;
       if((rec.cost!=null&&rec.cost>0)||(rec.ppcRev!=null&&rec.ppcRev>0)||(rec.webRev!=null&&rec.webRev>0))recs.push(rec);
     }
@@ -283,7 +289,7 @@ function parseLong(aoa){
   for(let r=hr+1;r<aoa.length;r++){
     const row=aoa[r];if(!row||!row.length)continue;
     const d=toCell(row[idx.date]);if(!d)continue;
-    const rec={date:new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))};
+    const rec={date:new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))};
     for(const k of METRICS)rec[k]=(k in idx)?num(row[idx[k]]):null;
     if((rec.cost!=null&&rec.cost>0)||(rec.ppcRev!=null&&rec.ppcRev>0)||(rec.webRev!=null&&rec.webRev>0))recs.push(rec);
   }
@@ -374,6 +380,7 @@ drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])handleFile(e.dataTra
 
 /* Published-CSV link kept only as a silent fallback if the clean read fails. */
 var PUBCSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vTAbdeIiz7sovPUIfj1jG3Or7IGIDQlyLRFT15Xw2ak58_pwAwDLXqqHzaq6DVuZ-aQQrc_dLT2EcMM/pub?gid=2128368389&single=true&output=csv';
+
 
 function extractSheet(raw){
   var id=(raw.match(/\/d\/([a-zA-Z0-9-_]+)/)||[])[1];
@@ -573,6 +580,20 @@ async function runAI(){
     out.textContent=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim()||'No text returned.';
   }catch(err){out.textContent='Could not reach the model: '+err.message+'\n\nCheck your API key, or run it inside Claude where no key is needed.';}
   finally{btn.disabled=false;btn.textContent='Read my KPIs';}
+}
+
+/* ---------- CSV data backup ---------- */
+function exportCSV(){
+  if(!RECS.length){alert('Load your data first, then export.');return;}
+  var head=['Date','CTR','Conversion Rate','Impression Share','Avg CPC','CPA','PPC Revenue','Website Revenue','Cost'];
+  var f=function(x,dp){return (x==null||isNaN(x))?'':(+x).toFixed(dp);};
+  var lines=[head.join(',')];
+  var all=RECS.slice().sort(function(a,b){return a.date-b.date;});
+  for(var i=0;i<all.length;i++){var r=all[i];
+    lines.push([ymd(r.date),f(r.ctr,6),f(r.convRate,6),f(r.imprShare,6),f(r.cpc,2),f(r.cpa,2),f(r.ppcRev,2),f(r.webRev,2),f(r.cost,2)].join(','));
+  }
+  var span=all.length?('_'+ymd(all[0].date)+'_to_'+ymd(all[all.length-1].date)):'';
+  dl(new Blob([lines.join('\n')+'\n'],{type:'text/csv'}),'daily_google_metrics_backup'+span+'.csv');
 }
 
 /* ---------- PDF (dependency-free) ---------- */
